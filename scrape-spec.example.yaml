@@ -1,0 +1,59 @@
+id: booking_dan_eilat
+target:
+  url: "https://www.booking.com/hotel/il/dan-eilat.en-gb.html"
+  gql_operation: "reviewListFrontend"
+actions:
+  - goto: "{{ target.url }}"
+  - wait_for: { selector: "[data-testid='header-review-score']", timeout_ms: 10000 }
+  - click: { locator: "open_reviews" }
+  - wait_for: { selector: "div[role='dialog']", timeout_ms: 8000 }
+  - click: { locator: "sort_button" }
+  - wait_for: { selector: "[role='option']", timeout_ms: 4000 }
+  - click: { locator: "sort_newest" }
+locators:
+  open_reviews:
+    primary: "[data-testid='header-review-score']"
+    fallback:
+      - "span:has-text('Guest reviews')"
+  sort_button:
+    primary: "div[role='dialog'] [aria-haspopup='listbox']"
+    fallback:
+      - "div[role='dialog'] [data-testid='reviews-sort-by-select']"
+  sort_newest:
+    primary: "[role='option']:has-text('Newest first')"
+    fallback:
+      - "li:has-text('Newest first')"
+contracts:
+  min_items: 20
+  required_fields:
+    - review_date
+    - score
+    - text_positive
+    - text_negative
+  violation_thresholds:
+    price_diff_pct: 3
+  decomposition_contract:
+    enabled: true
+    signature_source: "db:market_atom_signatures"
+    atom_signature_version: "booking_v1"
+    min_detection_confidence: 0.60
+    emit_fields:
+      - active_atoms_json
+      - atom_value_total
+      - stripped_price
+      - atom_detection_confidence
+      - atom_signature_version
+  schema: schemas/booking_review.schema.json
+antibot:
+  user_agents: ["chrome_120_win", "chrome_120_mac"]
+  viewport: { width: 1280, height: 900 }
+  proxy_pool: "brightdata-default"
+  max_captcha_rate: 0.05
+artifacts:
+  on_fail: ["dom", "screenshot", "network"]
+  on_violation: # when price differs > 3%
+    - screenshot: full_page
+    - dom_dump: card_element
+notify:
+  channels: ["slack:scrape-alerts"]
+  tags: ["booking", "reviews"]
